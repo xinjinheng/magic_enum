@@ -1509,42 +1509,88 @@ inline constexpr auto as_common = AsFlags ? detail::enum_subtype::common : detai
 
 namespace bitwise_operators {
 
-template <typename E, detail::enable_if_t<E, int> = 0>
-constexpr E operator~(E rhs) noexcept {
-  return static_cast<E>(~static_cast<underlying_type_t<E>>(rhs));
-}
+// 位运算操作符仅允许用于flags类型的枚举
 
-template <typename E, detail::enable_if_t<E, int> = 0>
-constexpr E operator|(E lhs, E rhs) noexcept {
-  return static_cast<E>(static_cast<underlying_type_t<E>>(lhs) | static_cast<underlying_type_t<E>>(rhs));
-}
+// 检查是否为flags类型的枚举的辅助模板
+ template <typename E>
+ struct is_flags_enum : std::bool_constant<detail::subtype_v<E> == detail::enum_subtype::flags> {};
 
-template <typename E, detail::enable_if_t<E, int> = 0>
-constexpr E operator&(E lhs, E rhs) noexcept {
-  return static_cast<E>(static_cast<underlying_type_t<E>>(lhs) & static_cast<underlying_type_t<E>>(rhs));
-}
+ template <typename E>
+ inline constexpr bool is_flags_enum_v = is_flags_enum<E>::value;
 
-template <typename E, detail::enable_if_t<E, int> = 0>
-constexpr E operator^(E lhs, E rhs) noexcept {
-  return static_cast<E>(static_cast<underlying_type_t<E>>(lhs) ^ static_cast<underlying_type_t<E>>(rhs));
-}
+// 为flags类型的枚举启用位运算操作符
 
-template <typename E, detail::enable_if_t<E, int> = 0>
-constexpr E& operator|=(E& lhs, E rhs) noexcept {
-  return lhs = (lhs | rhs);
-}
+ template <typename E, detail::enable_if_t<E, int> = 0>
+ constexpr E operator~(E rhs) noexcept {
+   static_assert(is_flags_enum_v<E>, "magic_enum::operator~ requires flags enum.");
+   return static_cast<E>(~static_cast<underlying_type_t<E>>(rhs));
+ }
 
-template <typename E, detail::enable_if_t<E, int> = 0>
-constexpr E& operator&=(E& lhs, E rhs) noexcept {
-  return lhs = (lhs & rhs);
-}
+ template <typename E, detail::enable_if_t<E, int> = 0>
+ constexpr E operator|(E lhs, E rhs) noexcept {
+   static_assert(is_flags_enum_v<E>, "magic_enum::operator| requires flags enum.");
+   return static_cast<E>(static_cast<underlying_type_t<E>>(lhs) | static_cast<underlying_type_t<E>>(rhs));
+ }
 
-template <typename E, detail::enable_if_t<E, int> = 0>
-constexpr E& operator^=(E& lhs, E rhs) noexcept {
-  return lhs = (lhs ^ rhs);
-}
+ template <typename E, detail::enable_if_t<E, int> = 0>
+ constexpr E operator&(E lhs, E rhs) noexcept {
+   static_assert(is_flags_enum_v<E>, "magic_enum::operator& requires flags enum.");
+   return static_cast<E>(static_cast<underlying_type_t<E>>(lhs) & static_cast<underlying_type_t<E>>(rhs));
+ }
+
+ template <typename E, detail::enable_if_t<E, int> = 0>
+ constexpr E operator^(E lhs, E rhs) noexcept {
+   static_assert(is_flags_enum_v<E>, "magic_enum::operator^ requires flags enum.");
+   return static_cast<E>(static_cast<underlying_type_t<E>>(lhs) ^ static_cast<underlying_type_t<E>>(rhs));
+ }
+
+ template <typename E, detail::enable_if_t<E, int> = 0>
+ constexpr E& operator|=(E& lhs, E rhs) noexcept {
+   static_assert(is_flags_enum_v<E>, "magic_enum::operator|= requires flags enum.");
+   return lhs = (lhs | rhs);
+ }
+
+ template <typename E, detail::enable_if_t<E, int> = 0>
+ constexpr E& operator&=(E& lhs, E rhs) noexcept {
+   static_assert(is_flags_enum_v<E>, "magic_enum::operator&= requires flags enum.");
+   return lhs = (lhs & rhs);
+ }
+
+ template <typename E, detail::enable_if_t<E, int> = 0>
+ constexpr E& operator^=(E& lhs, E rhs) noexcept {
+   static_assert(is_flags_enum_v<E>, "magic_enum::operator^= requires flags enum.");
+   return lhs = (lhs ^ rhs);
+ }
 
 } // namespace magic_enum::bitwise_operators
+
+// 哈希与容器适配
+
+// 为枚举类型提供std::hash特化
+template <typename E>
+struct hash<E, std::enable_if_t<is_enum_v<E>>> {
+  std::size_t operator()(E value) const noexcept {
+    return detail::constexpr_hash_t<E>{}(value);
+  }
+};
+
+// 自定义哈希策略：基于枚举名称哈希
+template <typename E>
+struct hash_by_name {
+  std::size_t operator()(E value) const noexcept {
+    using D = std::decay_t<E>;
+    const auto name = detail::enum_name_v<D, detail::enum_subtype::common>[enum_index<D>(value).value()];
+    return detail::constexpr_hash_t<string_view>{}(name);
+  }
+};
+
+// 自定义哈希策略：基于枚举底层值哈希
+template <typename E>
+struct hash_by_underlying {
+  std::size_t operator()(E value) const noexcept {
+    return std::hash<underlying_type_t<E>>{}(static_cast<underlying_type_t<E>>(value));
+  }
+};
 
 } // namespace magic_enum
 
