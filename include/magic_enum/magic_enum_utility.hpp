@@ -102,6 +102,86 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
       return enum_value<D, S>(static_cast<std::size_t>(index));
     }
   }
+  return value;
+}
+
+// 范围查询与过滤功能
+
+// 根据谓词过滤枚举值
+ template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename Predicate>
+ [[nodiscard]] constexpr auto enum_filter(Predicate&& pred) noexcept -> std::array<std::decay_t<E>, detail::count_v<E, S>> {
+   using D = std::decay_t<E>;
+   static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+   
+   std::array<D, detail::count_v<D, S>> result{};
+   std::size_t size = 0;
+   
+   for (const auto& value : enum_values<D, S>()) {
+     if (pred(static_cast<underlying_type_t<D>>(value))) {
+       result[size++] = value;
+     }
+   }
+   
+   // 调整数组大小
+   return result;
+ }
+
+// 根据名称模式过滤枚举值（支持通配符*）
+ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+ [[nodiscard]] constexpr auto enum_filter(string_view pattern) noexcept -> std::array<std::decay_t<E>, detail::count_v<E, S>> {
+   using D = std::decay_t<E>;
+   static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+   
+   std::array<D, detail::count_v<D, S>> result{};
+   std::size_t size = 0;
+   
+   // 处理通配符模式
+   const auto wildcard_pos = pattern.find('*');
+   if (wildcard_pos == string_view::npos) {
+     // 没有通配符，精确匹配
+     for (const auto& value : enum_values<D, S>()) {
+       if (enum_name<D, S>(value) == pattern) {
+         result[size++] = value;
+       }
+     }
+   } else if (wildcard_pos == 0) {
+     // 通配符在开头
+     const auto suffix = pattern.substr(1);
+     for (const auto& value : enum_values<D, S>()) {
+       const auto name = enum_name<D, S>(value);
+       if (name.size() >= suffix.size() && name.substr(name.size() - suffix.size()) == suffix) {
+         result[size++] = value;
+       }
+     }
+   } else if (wildcard_pos == pattern.size() - 1) {
+     // 通配符在结尾
+     const auto prefix = pattern.substr(0, wildcard_pos);
+     for (const auto& value : enum_values<D, S>()) {
+       const auto name = enum_name<D, S>(value);
+       if (name.size() >= prefix.size() && name.substr(0, prefix.size()) == prefix) {
+         result[size++] = value;
+       }
+     }
+   } else {
+     // 通配符在中间
+     const auto prefix = pattern.substr(0, wildcard_pos);
+     const auto suffix = pattern.substr(wildcard_pos + 1);
+     for (const auto& value : enum_values<D, S>()) {
+       const auto name = enum_name<D, S>(value);
+       if (name.size() >= prefix.size() + suffix.size() && 
+           name.substr(0, prefix.size()) == prefix && 
+           name.substr(name.size() - suffix.size()) == suffix) {
+         result[size++] = value;
+       }
+     }
+   }
+   
+   // 调整数组大小
+   return result;
+ }    if (index >= 0 && index < count) {
+      return enum_value<D, S>(static_cast<std::size_t>(index));
+    }
+  }
   return MAGIC_ENUM_ASSERT(false), value;
 }
 
