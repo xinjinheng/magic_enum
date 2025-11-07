@@ -138,6 +138,7 @@ namespace magic_enum {
 MAGIC_ENUM_USING_ALIAS_OPTIONAL
 #else
 using std::optional;
+using std::nullopt;
 #endif
 
 // If need another string_view type, define the macro MAGIC_ENUM_USING_ALIAS_STRING_VIEW.
@@ -1341,7 +1342,7 @@ template <auto V>
 }
 
 // Returns name from enum value.
-// If enum value does not have name or value out of range, returns empty string.
+// If enum value does not have name or value out of range, returns "<invalid>".
 template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
 [[nodiscard]] constexpr auto enum_name(E value) noexcept -> detail::enable_if_t<E, string_view> {
   using D = std::decay_t<E>;
@@ -1350,17 +1351,40 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
   if (const auto i = enum_index<D, S>(value)) {
     return detail::names_v<D, S>[*i];
   }
-  return {};
+  return "<invalid>";
 }
 
 // Returns name from enum value.
-// If enum value does not have name or value out of range, returns empty string.
+// If enum value does not have name or value out of range, returns "<invalid>".
 template <detail::enum_subtype S, typename E>
 [[nodiscard]] constexpr auto enum_name(E value) -> detail::enable_if_t<E, string_view> {
   using D = std::decay_t<E>;
   static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
 
   return enum_name<D, S>(value);
+}
+
+// Returns optional name from enum value.
+// If enum value does not have name or value out of range, returns nullopt.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_name_safe(E value) noexcept -> detail::enable_if_t<E, optional<string_view>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (const auto i = enum_index<D, S>(value)) {
+    return detail::names_v<D, S>[*i];
+  }
+  return nullopt;
+}
+
+// Returns optional name from enum value.
+// If enum value does not have name or value out of range, returns nullopt.
+template <detail::enum_subtype S, typename E>
+[[nodiscard]] constexpr auto enum_name_safe(E value) noexcept -> detail::enable_if_t<E, optional<string_view>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  return enum_name_safe<D, S>(value);
 }
 
 // Returns std::array with names, sorted by enum value.
