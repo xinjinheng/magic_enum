@@ -43,11 +43,11 @@ std::string format_as(E e) {
   static_assert(std::is_same_v<char, magic_enum::string_view::value_type>, "magic_enum::formatter requires string_view::value_type type same as char.");
   if constexpr (magic_enum::detail::supported<D>::value) {
     if constexpr (magic_enum::detail::subtype_v<D> == magic_enum::detail::enum_subtype::flags) {
-      if (const auto name = magic_enum::enum_flags_name<D>(e); !name.empty()) {
+      if (const auto name = magic_enum::enum_flags_name<D>(e); !name.empty() && name != "<invalid>") {
         return {name.data(), name.size()};
       }
     } else {
-      if (const auto name = magic_enum::enum_name<D>(e); !name.empty()) {
+      if (const auto name = magic_enum::enum_name<D>(e); !name.empty() && name != "<invalid>") {
         return {name.data(), name.size()};
       }
     }
