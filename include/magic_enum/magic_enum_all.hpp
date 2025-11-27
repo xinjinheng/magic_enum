@@ -40,5 +40,7 @@
 #include "magic_enum_iostream.hpp"
 #include "magic_enum_switch.hpp"
 #include "magic_enum_utility.hpp"
+#include "exception.hpp"
+#include "error_code.hpp"
 
 #endif // NEARGYE_MAGIC_ENUM_ALL_HPP

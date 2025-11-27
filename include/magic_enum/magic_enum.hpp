@@ -36,6 +36,15 @@
 #define MAGIC_ENUM_VERSION_MINOR 9
 #define MAGIC_ENUM_VERSION_PATCH 7
 
+// Enable exceptions by default if not specified
+#ifndef MAGIC_ENUM_ENABLE_EXCEPTIONS
+#define MAGIC_ENUM_ENABLE_EXCEPTIONS 1
+#endif
+
+#if MAGIC_ENUM_ENABLE_EXCEPTIONS
+#include "exception.hpp"
+#endif
+
 #ifndef MAGIC_ENUM_USE_STD_MODULE
 #include <array>
 #include <cstddef>
@@ -1379,6 +1388,30 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
   static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
 
   return detail::entries_v<D, S>;
+}
+
+// Returns string with complete debug information about enum type.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] std::string enum_debug_info() {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  std::string info;
+  info += "Enum type: ";
+  info += detail::demangle(typeid(D).name());
+  info += "\n";
+  info += "Number of values: ";
+  info += std::to_string(detail::count_v<D, S>);
+  info += "\n";
+  info += "Values and names:\n";
+  for (const auto& entry : detail::entries_v<D, S>) {
+    info += "  ";
+    info += std::to_string(static_cast<underlying_type_t<D>>(entry.first));
+    info += ": ";
+    info += entry.second;
+    info += "\n";
+  }
+  return info;
 }
 
 // Allows you to write magic_enum::enum_cast<foo>("bar", magic_enum::case_insensitive);

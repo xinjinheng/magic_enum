@@ -38,6 +38,36 @@ namespace magic_enum {
 
 namespace detail {
 
+#if defined(__clang__) || defined(__GNUC__)
+#include <cxxabi.h>
+#include <cstdlib>
+#endif
+
+std::string demangle(const char* name) {
+#if defined(__clang__) || defined(__GNUC__)
+  int status = 0;
+  char* demangled = abi::__cxa_demangle(name, nullptr, nullptr, &status);
+  if (status == 0 && demangled != nullptr) {
+    std::string result(demangled);
+    std::free(demangled);
+    return result;
+  }
+  return name;
+#elif defined(_MSC_VER)
+  std::string name_str(name);
+  // MSVC mangled names start with '?'
+  if (name_str.empty() || name_str[0] != '?') {
+    return name_str;
+  }
+  // For simplicity, just return the original name on MSVC
+  // A more complete demangling would require using UnDecorateSymbolName
+  return name_str;
+#else
+  // Unknown compiler, return original name
+  return name;
+#endif
+}
+
 template <typename E, enum_subtype S, typename F, std::size_t... I>
 constexpr auto for_each(F&& f, std::index_sequence<I...>) {
   constexpr bool has_void_return = (std::is_void_v<std::invoke_result_t<F, enum_constant<values_v<E, S>[I]>>> || ...);
