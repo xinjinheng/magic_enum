@@ -28,3 +28,7 @@ make_example(example_switch)
 if(MAGIC_ENUM_OPT_ENABLE_NONASCII)
     make_example(example_nonascii_name)
 endif()
+
+if(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS)
+    make_example(example_exception_handling)
+endif()

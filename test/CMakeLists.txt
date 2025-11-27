@@ -103,6 +103,15 @@ if(HAS_CPP20_FLAG)
   endif()
 endif()
 
+# 添加异常安全测试
+make_test(test_exception_safety.cpp test_exception_safety-cpp17 c++17)
+if(HAS_CPP20_FLAG)
+  make_test(test_exception_safety.cpp test_exception_safety-cpp20 c++20)
+  if(MAGIC_ENUM_OPT_ENABLE_NONASCII)
+    make_test(test_nonascii.cpp test_nonascii-cpp20 c++20)
+  endif()
+endif()
+
 if(HAS_CPP23_FLAG)
   make_test(test.cpp test-cpp23 c++23)
   make_test(test_flags.cpp test_flags-cpp23 c++23)
