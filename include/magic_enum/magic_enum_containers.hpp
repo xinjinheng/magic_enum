@@ -49,6 +49,1060 @@
 
 namespace magic_enum::containers {
 
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+// Safe container operations with exception throwing
+namespace safe {
+
+// Returns vector with enum values, sorted by enum value.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_values() -> detail::enable_if_t<E, std::vector<std::decay_t<E>>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  const auto& values = magic_enum::enum_values_safe<D, S>();
+  return std::vector<D>(values.begin(), values.end());
+}
+
+// Returns vector with enum names, sorted by enum value.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_names() -> detail::enable_if_t<E, std::vector<string_view>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  const auto& names = magic_enum::enum_names_safe<D, S>();
+  return std::vector<string_view>(names.begin(), names.end());
+}
+
+// Returns vector with pairs (value, name), sorted by enum value.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_entries() -> detail::enable_if_t<E, std::vector<std::pair<std::decay_t<E>, string_view>>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  const auto& entries = magic_enum::enum_entries_safe<D, S>();
+  return std::vector<std::pair<D, string_view>>(entries.begin(), entries.end());
+}
+
+// Returns map with enum values and names, sorted by enum value.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename Key = std::decay_t<E>, typename Value = string_view>
+[[nodiscard]] constexpr auto enum_map() -> detail::enable_if_t<E, std::map<Key, Value>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  const auto& entries = magic_enum::enum_entries_safe<D, S>();
+  return std::map<Key, Value>(entries.begin(), entries.end());
+}
+
+// Returns unordered_map with enum values and names.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename Key = std::decay_t<E>, typename Value = string_view>
+[[nodiscard]] constexpr auto enum_unordered_map() -> detail::enable_if_t<E, std::unordered_map<Key, Value>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  const auto& entries = magic_enum::enum_entries_safe<D, S>();
+  return std::unordered_map<Key, Value>(entries.begin(), entries.end());
+}
+
+// Returns set with enum values, sorted by enum value.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename Key = std::decay_t<E>>
+[[nodiscard]] constexpr auto enum_set() -> detail::enable_if_t<E, std::set<Key>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  const auto& values = magic_enum::enum_values_safe<D, S>();
+  return std::set<Key>(values.begin(), values.end());
+}
+
+// Returns unordered_set with enum values.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename Key = std::decay_t<E>>
+[[nodiscard]] constexpr auto enum_unordered_set() -> detail::enable_if_t<E, std::unordered_set<Key>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  const auto& values = magic_enum::enum_values_safe<D, S>();
+  return std::unordered_set<Key>(values.begin(), values.end());
+}
+
+// Returns vector with flags names, sorted by enum value.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] auto enum_flags_names(E value) -> detail::enable_if_t<E, std::vector<string_view>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  auto names = magic_enum::enum_flags_names(value);
+  if (names.empty()) {
+    throw EnumValueOutOfRangeError<D>(static_cast<typename underlying_type<D>::type>(value));
+  }
+  return names;
+}
+
+// Returns vector with flags values, sorted by enum value.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] auto enum_flags_values(E value) -> detail::enable_if_t<E, std::vector<std::decay_t<E>>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  auto values = magic_enum::enum_flags_values(value);
+  if (values.empty()) {
+    throw EnumValueOutOfRangeError<D>(static_cast<typename underlying_type<D>::type>(value));
+  }
+  return values;
+}
+
+// Safe array implementation with exception throwing
+template <typename E, typename V, typename Index = default_indexing<E>>
+struct array {
+  static_assert(std::is_enum_v<E>);
+  static_assert(std::is_trivially_constructible_v<Index>);
+  static_assert(enum_count<E>() > 0 && Index::at(enum_values<E>().front()));
+
+  using index_type = Index;
+  using container_type = std::array<V, enum_count<E>()>;
+
+  using value_type = typename container_type::value_type;
+  using size_type = typename container_type::size_type;
+  using difference_type = typename container_type::difference_type;
+  using reference = typename container_type::reference;
+  using const_reference = typename container_type::const_reference;
+  using pointer = typename container_type::pointer;
+  using const_pointer = typename container_type::const_pointer;
+  using iterator = typename container_type::iterator;
+  using const_iterator = typename container_type::const_iterator;
+  using reverse_iterator = typename container_type::reverse_iterator;
+  using const_reverse_iterator = typename container_type::const_reverse_iterator;
+
+  constexpr reference at(E pos) {
+    if (auto index = index_type::at(pos)) {
+      return a[*index];
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+  }
+
+  constexpr const_reference at(E pos) const {
+    if (auto index = index_type::at(pos)) {
+      return a[*index];
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+  }
+
+  [[nodiscard]] constexpr reference operator[](E pos) {
+    auto i = index_type::at(pos);
+    if (!i) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+    }
+    return a[*i];
+  }
+
+  [[nodiscard]] constexpr const_reference operator[](E pos) const {
+    auto i = index_type::at(pos);
+    if (!i) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+    }
+    return a[*i];
+  }
+
+  [[nodiscard]] constexpr reference front() {
+    if (empty()) {
+      throw std::out_of_range("magic_enum::containers::safe::array::front: array is empty");
+    }
+    return a.front();
+  }
+
+  [[nodiscard]] constexpr const_reference front() const {
+    if (empty()) {
+      throw std::out_of_range("magic_enum::containers::safe::array::front: array is empty");
+    }
+    return a.front();
+  }
+
+  [[nodiscard]] constexpr reference back() {
+    if (empty()) {
+      throw std::out_of_range("magic_enum::containers::safe::array::back: array is empty");
+    }
+    return a.back();
+  }
+
+  [[nodiscard]] constexpr const_reference back() const {
+    if (empty()) {
+      throw std::out_of_range("magic_enum::containers::safe::array::back: array is empty");
+    }
+    return a.back();
+  }
+
+  [[nodiscard]] constexpr pointer data() noexcept { return a.data(); }
+
+  [[nodiscard]] constexpr const_pointer data() const noexcept { return a.data(); }
+
+  [[nodiscard]] constexpr iterator begin() noexcept { return a.begin(); }
+
+  [[nodiscard]] constexpr const_iterator begin() const noexcept { return a.begin(); }
+
+  [[nodiscard]] constexpr const_iterator cbegin() const noexcept { return a.cbegin(); }
+
+  [[nodiscard]] constexpr iterator end() noexcept { return a.end(); }
+
+  [[nodiscard]] constexpr const_iterator end() const noexcept { return a.end(); }
+
+  [[nodiscard]] constexpr const_iterator cend() const noexcept { return a.cend(); }
+
+  [[nodiscard]] constexpr iterator rbegin() noexcept { return a.rbegin(); }
+
+  [[nodiscard]] constexpr const_iterator rbegin() const noexcept { return a.rbegin(); }
+
+  [[nodiscard]] constexpr const_iterator crbegin() const noexcept { return a.crbegin(); }
+
+  [[nodiscard]] constexpr iterator rend() noexcept { return a.rend(); }
+
+  [[nodiscard]] constexpr const_iterator rend() const noexcept { return a.rend(); }
+
+  [[nodiscard]] constexpr const_iterator crend() const noexcept { return a.crend(); }
+
+  [[nodiscard]] constexpr bool empty() const noexcept { return a.empty(); }
+
+  [[nodiscard]] constexpr size_type size() const noexcept { return a.size(); }
+
+  [[nodiscard]] constexpr size_type max_size() const noexcept { return a.max_size(); }
+
+  constexpr void fill(const V& value) {
+    for (auto& v : a) {
+      v = value;
+    }
+  }
+
+  constexpr void swap(array& other) noexcept(std::is_nothrow_swappable_v<V>) {
+    for (std::size_t i = 0; i < a.size(); ++i) {
+      auto v = std::move(other.a[i]);
+      other.a[i] = std::move(a[i]);
+      a[i] = std::move(v);
+    }
+  }
+
+  [[nodiscard]] friend constexpr bool operator==(const array& a1, const array& a2) { return detail::equal(a1, a2); }
+
+  [[nodiscard]] friend constexpr bool operator!=(const array& a1, const array& a2) { return !detail::equal(a1, a2); }
+
+  [[nodiscard]] friend constexpr bool operator<(const array& a1, const array& a2) { return detail::lexicographical_compare(a1, a2); }
+
+  [[nodiscard]] friend constexpr bool operator<=(const array& a1, const array& a2) { return !detail::lexicographical_compare(a2, a1); }
+
+  [[nodiscard]] friend constexpr bool operator>(const array& a1, const array& a2) { return detail::lexicographical_compare(a2, a1); }
+
+  [[nodiscard]] friend constexpr bool operator>=(const array& a1, const array& a2) { return !detail::lexicographical_compare(a1, a2); }
+
+  container_type a;
+};
+
+namespace detail {
+
+template <typename E, typename T, std::size_t N, std::size_t... I>
+constexpr array<E, std::remove_cv_t<T>> to_array_impl(T (&a)[N], std::index_sequence<I...>) {
+  return {{a[I]...}};
+}
+
+template <typename E, typename T, std::size_t N, std::size_t... I>
+constexpr array<E, std::remove_cv_t<T>> to_array_impl(T(&&a)[N], std::index_sequence<I...>) {
+  return {{std::move(a[I])...}};
+}
+
+} // namespace detail
+
+template <typename E, typename T, std::size_t N>
+constexpr std::enable_if_t<(enum_count<E>() == N), array<E, std::remove_cv_t<T>>> to_array(T (&a)[N]) {
+  return detail::to_array_impl<E>(a, std::make_index_sequence<N>{});
+}
+
+template <typename E, typename T, std::size_t N>
+constexpr std::enable_if_t<(enum_count<E>() == N), array<E, std::remove_cv_t<T>>> to_array(T(&&a)[N]) {
+  return detail::to_array_impl<E>(std::move(a), std::make_index_sequence<N>{});
+}
+
+template <typename E, typename... Ts>
+constexpr std::enable_if_t<(enum_count<E>() == sizeof...(Ts)), array<E, std::remove_cv_t<std::common_type_t<Ts...>>>> make_array(Ts&&... ts) {
+  return {{std::forward<Ts>(ts)...}};
+}
+
+// Safe bitset implementation with exception throwing
+template <typename E, typename Index = default_indexing<E>>
+class bitset {
+  static_assert(std::is_enum_v<E>);
+  static_assert(std::is_trivially_constructible_v<Index>);
+  static_assert(enum_count<E>() > 0 && Index::at(enum_values<E>().front()));
+
+  using base_type = std::conditional_t<enum_count<E>() <= 8,  std::uint_least8_t,
+                    std::conditional_t<enum_count<E>() <= 16, std::uint_least16_t,
+                    std::conditional_t<enum_count<E>() <= 32, std::uint_least32_t,
+                                                              std::uint_least64_t>>>;
+
+  static constexpr std::size_t bits_per_base = sizeof(base_type) * 8;
+  static constexpr std::size_t base_type_count = (enum_count<E>() > 0 ? (enum_count<E>() - 1) / bits_per_base + 1 : 0);
+  static constexpr std::size_t not_interested = base_type_count * bits_per_base - enum_count<E>();
+  static constexpr base_type last_value_max = (base_type{1} << (bits_per_base - not_interested)) - 1;
+
+  template <typename parent_t = bitset*>
+  class reference_impl {
+    friend class bitset;
+
+    parent_t parent;
+    std::size_t num_index;
+    base_type bit_index;
+
+    constexpr reference_impl(parent_t p, std::size_t i) noexcept : reference_impl(p, std::pair{i / bits_per_base, base_type{1} << (i % bits_per_base)}) {}
+
+    constexpr reference_impl(parent_t p, std::pair<std::size_t, base_type> i) noexcept : parent(p), num_index(std::get<0>(i)), bit_index(std::get<1>(i)) {}
+
+   public:
+    constexpr reference_impl& operator=(bool v) noexcept {
+      if (v) {
+        parent->a[num_index] |= bit_index;
+      } else {
+        parent->a[num_index] &= ~bit_index;
+      }
+      return *this;
+    }
+
+    constexpr reference_impl& operator=(const reference_impl& v) noexcept {
+      if (this == &v) {
+        return *this;
+      }
+      *this = static_cast<bool>(v);
+      return *this;
+    }
+
+    [[nodiscard]] constexpr operator bool() const noexcept { return (parent->a[num_index] & bit_index) > 0; }
+
+    [[nodiscard]] constexpr bool operator~() const noexcept { return !static_cast<bool>(*this); }
+
+    constexpr reference_impl& flip() noexcept {
+      *this = ~*this;
+      return *this;
+    }
+  };
+
+  template <typename T>
+  [[nodiscard]] constexpr T to_(detail::raw_access_t) const {
+    T res{};
+    T flag{1};
+    for (std::size_t i = 0; i < size(); ++i, flag <<= 1) {
+      if (const_reference{this, i}) {
+        if (i >= sizeof(T) * 8) {
+          throw std::overflow_error("magic_enum::containers::safe::bitset::to: Cannot represent enum in this type");
+        }
+        res |= flag;
+      }
+    }
+    return res;
+  }
+
+ public:
+  using index_type = Index;
+  using container_type = std::array<base_type, base_type_count>;
+  using reference = reference_impl<>;
+  using const_reference = reference_impl<const bitset*>;
+
+  constexpr explicit bitset(detail::raw_access_t = raw_access) noexcept : a{{}} {}
+
+  constexpr explicit bitset(detail::raw_access_t, unsigned long long val) : a{{}} {
+    unsigned long long bit{1};
+    for (std::size_t i = 0; i < (sizeof(val) * 8); ++i, bit <<= 1) {
+      if ((val & bit) > 0) {
+        if (i >= enum_count<E>()) {
+          throw std::out_of_range("magic_enum::containers::safe::bitset::constructor: Upper bit set in raw number");
+        }
+
+        reference{this, i} = true;
+      }
+    }
+  }
+
+  constexpr explicit bitset(detail::raw_access_t, string_view sv, string_view::size_type pos = 0, string_view::size_type n = string_view::npos, char_type zero = static_cast<char_type>('0'), char_type one = static_cast<char_type>('1'))
+      : a{{}} {
+    std::size_t i = 0;
+    for (auto c : sv.substr(pos, n)) {
+      if (c == one) {
+        if (i >= enum_count<E>()) {
+          throw std::out_of_range("magic_enum::containers::safe::bitset::constructor: Upper bit set in raw string");
+        }
+        reference{this, i} = true;
+      } else if (c != zero) {
+        throw std::invalid_argument("magic_enum::containers::safe::bitset::constructor: Unrecognized character in raw string");
+      }
+      ++i;
+    }
+  }
+
+  constexpr explicit bitset(detail::raw_access_t, const char_type* str, std::size_t n = ~std::size_t{0}, char_type zero = static_cast<char_type>('0'), char_type one = static_cast<char_type>('1'))
+      : bitset(string_view{str, (std::min)(std::char_traits<char_type>::length(str), n)}, 0, n, zero, one) {}
+
+  constexpr bitset(std::initializer_list<E> starters) : a{{}} {
+    if constexpr (magic_enum::detail::subtype_v<E> == magic_enum::detail::enum_subtype::flags) {
+      for (auto& f : starters) {
+        *this |= bitset(f);
+      }
+    } else {
+      for (auto& f : starters) {
+        set(f);
+      }
+    }
+  }
+  template <typename V, std::enable_if_t<std::is_same_v<V, E> && magic_enum::detail::subtype_v<V> == magic_enum::detail::enum_subtype::flags, int> = 0>
+  constexpr explicit bitset(V starter) : a{{}} {
+    auto u = enum_underlying(starter);
+    for (E v : enum_values<E>()) {
+      if (auto ul = enum_underlying(v); (ul & u) != 0) {
+        u &= ~ul;
+        (*this)[v] = true;
+      }
+    }
+    if (u != 0) {
+      throw std::invalid_argument("magic_enum::containers::safe::bitset::constructor: Unrecognized enum value in flag");
+    }
+  }
+
+  template <typename Cmp = std::equal_to<>>
+  constexpr explicit bitset(string_view sv, Cmp&& cmp = {}, char_type sep = static_cast<char_type>('|')) {
+    for (std::size_t to = 0; (to = magic_enum::detail::find(sv, sep)) != string_view::npos; sv.remove_prefix(to + 1)) {
+      if (auto v = enum_cast<E>(sv.substr(0, to), cmp)) {
+        set(*v);
+      } else {
+        throw std::invalid_argument("magic_enum::containers::safe::bitset::constructor: Unrecognized enum value in string");
+      }
+    }
+    if (!sv.empty()) {
+      if (auto v = enum_cast<E>(sv, cmp)) {
+        set(*v);
+      } else {
+        throw std::invalid_argument("magic_enum::containers::safe::bitset::constructor: Unrecognized enum value in string");
+      }
+    }
+  }
+
+  [[nodiscard]] friend constexpr bool operator==(const bitset& lhs, const bitset& rhs) noexcept { return detail::equal(lhs.a, rhs.a); }
+
+  [[nodiscard]] friend constexpr bool operator!=(const bitset& lhs, const bitset& rhs) noexcept { return !detail::equal(lhs.a, rhs.a); }
+
+  [[nodiscard]] constexpr bool operator[](E pos) const {
+    auto i = index_type::at(pos);
+    if (!i) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+    }
+    return static_cast<bool>(const_reference(this, *i));
+  }
+
+  [[nodiscard]] constexpr reference operator[](E pos) {
+    auto i = index_type::at(pos);
+    if (!i) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+    }
+    return reference{this, *i};
+  }
+
+  constexpr bool test(E pos) const {
+    if (auto i = index_type::at(pos)) {
+      return static_cast<bool>(const_reference(this, *i));
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+  }
+
+  [[nodiscard]] constexpr bool all() const noexcept {
+    if constexpr (base_type_count == 0) {
+      return true;
+    }
+
+    for (std::size_t i = 0; i < base_type_count - (not_interested > 0); ++i) {
+      auto check = ~a[i];
+      if (check) {
+        return false;
+      }
+    }
+
+    if constexpr (not_interested > 0) {
+      return a[base_type_count - 1] == last_value_max;
+    }
+  }
+
+  [[nodiscard]] constexpr bool any() const noexcept {
+    for (auto& v : a) {
+      if (v > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  [[nodiscard]] constexpr bool none() const noexcept { return !any(); }
+
+  [[nodiscard]] constexpr std::size_t count() const noexcept {
+    std::size_t c = 0;
+    for (auto& v : a) {
+      c += detail::popcount(v);
+    }
+    return c;
+  }
+
+  [[nodiscard]] constexpr std::size_t size() const noexcept { return enum_count<E>(); }
+
+  [[nodiscard]] constexpr std::size_t max_size() const noexcept { return enum_count<E>(); }
+
+  constexpr bitset& operator&=(const bitset& other) noexcept {
+    for (std::size_t i = 0; i < base_type_count; ++i) {
+      a[i] &= other.a[i];
+    }
+    return *this;
+  }
+
+  constexpr bitset& operator|=(const bitset& other) noexcept {
+    for (std::size_t i = 0; i < base_type_count; ++i) {
+      a[i] |= other.a[i];
+    }
+    return *this;
+  }
+
+  constexpr bitset& operator^=(const bitset& other) noexcept {
+    for (std::size_t i = 0; i < base_type_count; ++i) {
+      a[i] ^= other.a[i];
+    }
+    return *this;
+  }
+
+  [[nodiscard]] constexpr bitset operator~() const noexcept {
+    bitset res;
+    for (std::size_t i = 0; i < base_type_count - (not_interested > 0); ++i) {
+      res.a[i] = ~a[i];
+    }
+
+    if constexpr (not_interested > 0) {
+      res.a[base_type_count - 1] = ~a[base_type_count - 1] & last_value_max;
+    }
+    return res;
+  }
+
+  constexpr bitset& set() noexcept {
+    for (std::size_t i = 0; i < base_type_count - (not_interested > 0); ++i) {
+      a[i] = ~base_type{0};
+    }
+
+    if constexpr (not_interested > 0) {
+      a[base_type_count - 1] = last_value_max;
+    }
+    return *this;
+  }
+
+  constexpr bitset& set(E pos, bool value = true) {
+    if (auto i = index_type::at(pos)) {
+      reference{this, *i} = value;
+      return *this;
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+  }
+
+  constexpr bitset& reset() noexcept { return *this = bitset{}; }
+
+  constexpr bitset& reset(E pos) {
+    if (auto i = index_type::at(pos)) {
+      reference{this, *i} = false;
+      return *this;
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(pos));
+  }
+
+  constexpr bitset& flip() noexcept { return *this = ~*this; }
+
+  [[nodiscard]] friend constexpr bitset operator&(const bitset& lhs, const bitset& rhs) noexcept {
+    bitset cp = lhs;
+    cp &= rhs;
+    return cp;
+  }
+
+  [[nodiscard]] friend constexpr bitset operator|(const bitset& lhs, const bitset& rhs) noexcept {
+    bitset cp = lhs;
+    cp |= rhs;
+    return cp;
+  }
+
+  [[nodiscard]] friend constexpr bitset operator^(const bitset& lhs, const bitset& rhs) noexcept {
+    bitset cp = lhs;
+    cp ^= rhs;
+    return cp;
+  }
+
+  template <typename V = E>
+  [[nodiscard]] constexpr explicit operator std::enable_if_t<magic_enum::detail::subtype_v<V> == magic_enum::detail::enum_subtype::flags, E>() const {
+    E res{};
+    for (const auto& e : enum_values<E>()) {
+      if (test(e)) {
+        res |= e;
+      }
+    }
+    return res;
+  }
+
+  [[nodiscard]] string to_string(char_type sep = static_cast<char_type>('|')) const {
+    string name;
+
+    for (const auto& e : enum_values<E>()) {
+      if (test(e)) {
+        if (!name.empty()) {
+          name.append(1, sep);
+        }
+        auto n = enum_name(e);
+        name.append(n.data(), n.size());
+      }
+    }
+    return name;
+  }
+
+  [[nodiscard]] string to_string(detail::raw_access_t, char_type zero = static_cast<char_type>('0'), char_type one = static_cast<char_type>('1')) const {
+    string name;
+    name.reserve(size());
+    for (std::size_t i = 0; i < size(); ++i) {
+      name.append(1, const_reference{this, i} ? one : zero);
+    }
+    return name;
+  }
+
+  [[nodiscard]] constexpr unsigned long long to_ullong(detail::raw_access_t raw) const { return to_<unsigned long long>(raw); }
+
+  [[nodiscard]] constexpr unsigned long long to_ulong(detail::raw_access_t raw) const { return to_<unsigned long>(raw); }
+
+  friend std::ostream& operator<<(std::ostream& o, const bitset& bs) { return o << bs.to_string(); }
+
+  friend std::istream& operator>>(std::istream& i, bitset& bs) {
+    string s;
+    if (i >> s; !s.empty()) {
+      bs = bitset(string_view{s});
+    }
+    return i;
+  }
+
+ private:
+  container_type a;
+};
+
+template <typename V, int = 0>
+  explicit bitset(V starter) -> bitset<V>;
+
+  // Safe get functions with exception throwing
+  template <std::size_t I, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr const V& get(const array<E, V, Index>& a) {
+    if (I >= a.size()) {
+      throw std::out_of_range("magic_enum::containers::safe::get: index out of range");
+    }
+    return a.a[I];
+  }
+
+  template <std::size_t I, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr V& get(array<E, V, Index>& a) {
+    if (I >= a.size()) {
+      throw std::out_of_range("magic_enum::containers::safe::get: index out of range");
+    }
+    return a.a[I];
+  }
+
+  template <std::size_t I, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr V&& get(array<E, V, Index>&& a) {
+    if (I >= a.size()) {
+      throw std::out_of_range("magic_enum::containers::safe::get: index out of range");
+    }
+    return std::move(a.a[I]);
+  }
+
+  template <std::size_t I, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr const V&& get(const array<E, V, Index>&& a) {
+    if (I >= a.size()) {
+      throw std::out_of_range("magic_enum::containers::safe::get: index out of range");
+    }
+    return std::move(a.a[I]);
+  }
+
+  template <typename E, typename V, typename Index>
+  [[nodiscard]] constexpr const V& get(const array<E, V, Index>& a, E pos) {
+    return a.at(pos);
+  }
+
+  template <typename E, typename V, typename Index>
+  [[nodiscard]] constexpr V& get(array<E, V, Index>& a, E pos) {
+    return a.at(pos);
+  }
+
+  template <typename E, typename V, typename Index>
+  [[nodiscard]] constexpr V&& get(array<E, V, Index>&& a, E pos) {
+    return std::move(a.at(pos));
+  }
+
+  template <typename E, typename V, typename Index>
+  [[nodiscard]] constexpr const V&& get(const array<E, V, Index>&& a, E pos) {
+    return std::move(a.at(pos));
+  }
+
+  template <auto Enum, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr std::enable_if_t<std::is_same_v<decltype(Enum), E>, V&> get(array<E, V, Index>& a) {
+    return a.at(Enum);
+  }
+
+  template <auto Enum, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr std::enable_if_t<std::is_same_v<decltype(Enum), E>, V&&> get(array<E, V, Index>&& a) {
+    return std::move(a.at(Enum));
+  }
+
+  template <auto Enum, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr std::enable_if_t<std::is_same_v<decltype(Enum), E>, const V&> get(const array<E, V, Index>& a) {
+    return a.at(Enum);
+  }
+
+  template <auto Enum, typename E, typename V, typename Index>
+  [[nodiscard]] constexpr std::enable_if_t<std::is_same_v<decltype(Enum), E>, const V&&> get(const array<E, V, Index>&& a) {
+    return std::move(a.at(Enum));
+  }
+
+  // Safe get functions for bitset with exception throwing
+  template <std::size_t I, typename E, typename Cmp>
+  [[nodiscard]] constexpr bool get(const bitset<E, Cmp>& b) {
+    if (I >= b.size()) {
+      throw std::out_of_range("magic_enum::containers::safe::get: index out of range");
+    }
+    return b.test(static_cast<E>(I));
+  }
+
+  template <typename E, typename Cmp>
+  [[nodiscard]] constexpr bool get(const bitset<E, Cmp>& b, E pos) {
+    return b.test(pos);
+  }
+
+  template <auto Enum, typename E, typename Cmp>
+  [[nodiscard]] constexpr std::enable_if_t<std::is_same_v<decltype(Enum), E>, bool> get(const bitset<E, Cmp>& b) {
+    return b.test(Enum);
+  }
+
+  // Safe get functions for set with exception throwing
+  template <typename E, typename Cmp>
+  [[nodiscard]] constexpr bool get(const set<E, Cmp>& s, E pos) {
+    return s.contains(pos);
+  }
+
+  template <auto Enum, typename E, typename Cmp>
+  [[nodiscard]] constexpr std::enable_if_t<std::is_same_v<decltype(Enum), E>, bool> get(const set<E, Cmp>& s) {
+    return s.contains(Enum);
+  }
+
+  // Safe set implementation with exception throwing
+template <typename E, typename Cmp = std::less<E>>
+class set {
+  using index_type = detail::indexing<E, Cmp>;
+  struct Getter {
+    constexpr const E& operator()(const set*, const E* p) const noexcept { return *p; }
+  };
+  struct Predicate {
+    constexpr bool operator()(const set* h, const E* e) const noexcept { return h->a[*e]; }
+  };
+
+ public:
+  using container_type = bitset<E, index_type>;
+  using key_type = E;
+  using value_type = E;
+  using size_type = std::size_t;
+  using difference_type = std::ptrdiff_t;
+  using key_compare = Cmp;
+  using value_compare = Cmp;
+  using reference = value_type&;
+  using const_reference = const value_type&;
+  using pointer = value_type*;
+  using const_pointer = const value_type*;
+  using iterator = detail::FilteredIterator<const set*, const E*, Getter, Predicate>;
+  using const_iterator = detail::FilteredIterator<const set*, const E*, Getter, Predicate>;
+  using reverse_iterator = std::reverse_iterator<iterator>;
+  using const_reverse_iterator = std::reverse_iterator<const_iterator>;
+
+  constexpr set() noexcept = default;
+
+  template <typename InputIt>
+  constexpr set(InputIt first, InputIt last) {
+    while (first != last) {
+      insert(*first++);
+    }
+  }
+
+  constexpr set(std::initializer_list<E> ilist) {
+    for (auto e : ilist) {
+      insert(e);
+    }
+  }
+  template <typename V, std::enable_if_t<std::is_same_v<V, E> && magic_enum::detail::subtype_v<V> == magic_enum::detail::enum_subtype::flags, int> = 0>
+  constexpr explicit set(V starter) {
+    auto u = enum_underlying(starter);
+    for (E v : enum_values<E>()) {
+      if ((enum_underlying(v) & u) != 0) {
+        insert(v);
+      }
+    }
+  }
+
+  constexpr set(const set&) noexcept = default;
+  constexpr set(set&&) noexcept = default;
+
+  constexpr set& operator=(const set&) noexcept = default;
+  constexpr set& operator=(set&&) noexcept = default;
+  constexpr set& operator=(std::initializer_list<E> ilist) {
+    for (auto e : ilist) {
+      insert(e);
+    }
+  }
+
+  constexpr const_iterator begin() const noexcept {
+    return const_iterator{this, index_type::begin(), index_type::end(), index_type::begin()};
+  }
+
+  constexpr const_iterator end() const noexcept {
+    return const_iterator{this, index_type::begin(), index_type::end(), index_type::end()};
+  }
+
+  constexpr const_iterator cbegin() const noexcept { return begin(); }
+
+  constexpr const_iterator cend() const noexcept { return end(); }
+
+  constexpr const_reverse_iterator rbegin() const noexcept { return {end()}; }
+
+  constexpr const_reverse_iterator rend() const noexcept { return {begin()}; }
+
+  constexpr const_reverse_iterator crbegin() const noexcept { return rbegin(); }
+
+  constexpr const_reverse_iterator crend() const noexcept { return rend(); }
+
+  [[nodiscard]] constexpr bool empty() const noexcept { return s == 0; }
+
+  [[nodiscard]] constexpr size_type size() const noexcept { return s; }
+
+  [[nodiscard]] constexpr size_type max_size() const noexcept { return a.max_size(); }
+
+  constexpr void clear() noexcept {
+    a.reset();
+    s = 0;
+  }
+
+  constexpr std::pair<iterator, bool> insert(const value_type& value) {
+    if (auto i = index_type::at(value)) {
+      typename container_type::reference ref = a[value];
+      bool r = !ref;
+      if (r) {
+        ref = true;
+        ++s;
+      }
+
+      return {iterator{this, index_type::begin(), index_type::end(), index_type::it(*i)}, r};
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(value));
+  }
+
+  constexpr std::pair<iterator, bool> insert(value_type&& value) { return insert(value); }
+
+  constexpr iterator insert(const_iterator, const value_type& value) { return insert(value).first; }
+
+  constexpr iterator insert(const_iterator hint, value_type&& value) { return insert(hint, value); }
+
+  template <typename InputIt>
+  constexpr void insert(InputIt first, InputIt last) {
+    while (first != last) {
+      insert(*first++);
+    }
+  }
+
+  constexpr void insert(std::initializer_list<value_type> ilist) {
+    for (auto v : ilist) {
+      insert(v);
+    }
+  }
+
+  template <typename... Args>
+  constexpr std::pair<iterator, bool> emplace(Args&&... args) { 
+    return insert({std::forward<Args>(args)...}); 
+  }
+
+  template <typename... Args>
+  constexpr iterator emplace_hint(const_iterator, Args&&... args) { 
+    return emplace(std::forward<Args>(args)...).first; 
+  }
+
+  constexpr iterator erase(const_iterator pos) {
+    erase(*pos++);
+    return pos;
+  }
+
+  constexpr iterator erase(const_iterator first, const_iterator last) {
+    while ((first = erase(first)) != last) {
+    }
+    return first;
+  }
+
+  constexpr size_type erase(const key_type& key) {
+    typename container_type::reference ref = a[key];
+    bool res = ref;
+    if (res) {
+      --s;
+    }
+    ref = false;
+    return res;
+  }
+
+  template <typename K, typename KC = key_compare>
+  constexpr std::enable_if_t<detail::is_transparent_v<KC>, size_type> erase(K&& x) {
+    size_type c = 0;
+    for (auto [first, last] = detail::equal_range(index_type::begin(), index_type::end(), x, key_compare{}); first != last;) {
+      c += erase(*first++);
+    }
+    return c;
+  }
+
+  void swap(set& other) noexcept {
+    set cp = *this;
+    *this = other;
+    other = cp;
+  }
+
+  [[nodiscard]] constexpr size_type count(const key_type& key) const {
+    if (auto i = index_type::at(key)) {
+      return a[key];
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(key));
+  }
+
+  template <typename K, typename KC = key_compare>
+  [[nodiscard]] constexpr std::enable_if_t<detail::is_transparent_v<KC>, size_type> count(const K& x) const {
+    size_type c = 0;
+    for (auto [first, last] = detail::equal_range(index_type::begin(), index_type::end(), x, key_compare{}); first != last; ++first) {
+      c += count(*first);
+    }
+    return c;
+  }
+
+  [[nodiscard]] constexpr const_iterator find(const key_type& key) const {
+    if (auto i = index_type::at(key); i && a.test(key)) {
+      return const_iterator{this, index_type::begin(), index_type::end(), index_type::it(*i)};
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(key));
+  }
+
+  template <typename K, typename KC = key_compare>
+  [[nodiscard]] constexpr std::enable_if_t<detail::is_transparent_v<KC>, const_iterator> find(const K& x) const {
+    for (auto [first, last] = detail::equal_range(index_type::begin(), index_type::end(), x, key_compare{}); first != last; ++first) {
+      if (a.test(*first)) {
+        return find(*first);
+      }
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(x));
+  }
+
+  [[nodiscard]] constexpr bool contains(const key_type& key) const {
+    return count(key) > 0;
+  }
+
+  template <typename K, typename KC = key_compare>
+  [[nodiscard]] constexpr std::enable_if_t<detail::is_transparent_v<KC>, bool> contains(const K& x) const {
+    return count(x) > 0;
+  }
+
+  [[nodiscard]] constexpr std::pair<const_iterator, const_iterator> equal_range(const key_type& key) const {
+    if (auto i = index_type::at(key)) {
+      auto it = const_iterator{this, index_type::begin(), index_type::end(), index_type::it(*i)};
+      return {a.test(key) ? it : std::next(it), std::next(it)};
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(key));
+  }
+
+  template <typename K, typename KC = key_compare>
+  [[nodiscard]] constexpr std::enable_if_t<detail::is_transparent_v<KC>, std::pair<const_iterator, const_iterator>> equal_range(const K& x) const {
+    auto [first, last] = detail::equal_range(index_type::begin(), index_type::end(), x, key_compare{});
+    if (first != last) {
+      return {lower_bound(*first), upper_bound(*std::prev(last))};
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(x));
+  }
+
+  [[nodiscard]] constexpr const_iterator lower_bound(const key_type& key) const {
+    if (auto i = index_type::at(key)) {
+      auto it = const_iterator{this, index_type::begin(), index_type::end(), index_type::it(*i)};
+      return a.test(key) ? it : std::next(it);
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(key));
+  }
+
+  template <typename K, typename KC = key_compare>
+  [[nodiscard]] constexpr std::enable_if_t<detail::is_transparent_v<KC>, const_iterator> lower_bound(const K& x) const {
+    auto [first, last] = detail::equal_range(index_type::begin(), index_type::end(), x, key_compare{});
+    if (first != last) {
+      return lower_bound(*first);
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(x));
+  }
+
+  [[nodiscard]] constexpr const_iterator upper_bound(const key_type& key) const {
+    if (auto i = index_type::at(key)) {
+      return std::next(const_iterator{this, index_type::begin(), index_type::end(), index_type::it(*i)});
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(key));
+  }
+
+  template <typename K, typename KC = key_compare>
+  [[nodiscard]] constexpr std::enable_if_t<detail::is_transparent_v<KC>, const_iterator> upper_bound(const K& x) const {
+    auto [first, last] = detail::equal_range(index_type::begin(), index_type::end(), x, key_compare{});
+    if (first != last) {
+      return upper_bound(*std::prev(last));
+    }
+    throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(x));
+  }
+
+  [[nodiscard]] constexpr key_compare key_comp() const { return {}; }
+
+  [[nodiscard]] constexpr value_compare value_comp() const { return {}; }
+
+  [[nodiscard]] constexpr friend bool operator==(const set& lhs, const set& rhs) noexcept { return lhs.a == rhs.a; }
+
+  [[nodiscard]] constexpr friend bool operator!=(const set& lhs, const set& rhs) noexcept { return lhs.a != rhs.a; }
+
+  [[nodiscard]] constexpr friend bool operator<(const set& lhs, const set& rhs) noexcept {
+    if (lhs.s < rhs.s) {
+      return true;
+    }
+    if (rhs.s < lhs.s) {
+      return false;
+    }
+
+    for (auto it = index_type::begin(); it != index_type::end(); ++it) {
+      if (auto c = rhs.contains(*it); c != lhs.contains(*it)) {
+        return c;
+      }
+    }
+    return false;
+  }
+
+  [[nodiscard]] constexpr friend bool operator<=(const set& lhs, const set& rhs) noexcept { return !(rhs < lhs); }
+
+  [[nodiscard]] constexpr friend bool operator>(const set& lhs, const set& rhs) noexcept { return rhs < lhs; }
+
+  [[nodiscard]] constexpr friend bool operator>=(const set& lhs, const set& rhs) noexcept { return !(lhs < rhs); }
+
+  template <typename Pred>
+  size_type erase_if(Pred pred) {
+    auto old_size = size();
+    for (auto i = begin(), last = end(); i != last;) {
+      if (pred(*i)) {
+        i = erase(i);
+      } else {
+        ++i;
+      }
+    }
+    return old_size - size();
+  }
+
+ private:
+  container_type a;
+  std::size_t s = 0;
+};
+
+template <typename V, int = 0>
+explicit set(V starter) -> set<V>;
+
+} // namespace safe
+#endif // MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+
 namespace detail {
 
 template <typename T, typename = void>

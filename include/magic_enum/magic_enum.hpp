@@ -46,6 +46,11 @@
 #include <utility>
 #endif
 
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+#include "magic_enum/exception.hpp"
+#include "magic_enum/error_code.hpp"
+#endif
+
 #if defined(MAGIC_ENUM_CONFIG_FILE)
 #  include MAGIC_ENUM_CONFIG_FILE
 #endif
@@ -896,6 +901,100 @@ inline constexpr auto names_v = names<E, S>(std::make_index_sequence<count_v<E, 
 template <typename E, enum_subtype S, typename D = std::decay_t<E>>
 using names_t = decltype((names_v<D, S>));
 
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+// Safe wrapper around values array with bounds checking
+template <typename E, enum_subtype S>
+class safe_values_t {
+public:
+  using array_type = values_t<E, S>;
+  using value_type = typename array_type::value_type;
+  using size_type = typename array_type::size_type;
+  using reference = typename array_type::reference;
+  using const_reference = typename array_type::const_reference;
+  using iterator = typename array_type::iterator;
+  using const_iterator = typename array_type::const_iterator;
+
+  constexpr explicit safe_values_t(const array_type& arr) noexcept : arr_(arr) {}
+
+  [[nodiscard]] constexpr size_type size() const noexcept { return arr_.size(); }
+  [[nodiscard]] constexpr bool empty() const noexcept { return arr_.empty(); }
+
+  [[nodiscard]] constexpr const_reference operator[](size_type index) const noexcept { return arr_[index]; }
+  [[nodiscard]] constexpr const_reference at(size_type index) const {
+    if (index >= size()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(index));
+    }
+    return arr_[index];
+  }
+
+  [[nodiscard]] constexpr const_reference front() const {
+    if (empty()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(0));
+    }
+    return arr_.front();
+  }
+
+  [[nodiscard]] constexpr const_reference back() const {
+    if (empty()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(0));
+    }
+    return arr_.back();
+  }
+
+  [[nodiscard]] constexpr const_iterator begin() const noexcept { return arr_.begin(); }
+  [[nodiscard]] constexpr const_iterator end() const noexcept { return arr_.end(); }
+
+private:
+  const array_type& arr_;
+};
+
+// Safe wrapper around names array with bounds checking
+template <typename E, enum_subtype S>
+class safe_names_t {
+public:
+  using array_type = names_t<E, S>;
+  using value_type = typename array_type::value_type;
+  using size_type = typename array_type::size_type;
+  using reference = typename array_type::reference;
+  using const_reference = typename array_type::const_reference;
+  using iterator = typename array_type::iterator;
+  using const_iterator = typename array_type::const_iterator;
+
+  constexpr explicit safe_names_t(const array_type& arr) noexcept : arr_(arr) {}
+
+  [[nodiscard]] constexpr size_type size() const noexcept { return arr_.size(); }
+  [[nodiscard]] constexpr bool empty() const noexcept { return arr_.empty(); }
+
+  [[nodiscard]] constexpr const_reference operator[](size_type index) const noexcept { return arr_[index]; }
+  [[nodiscard]] constexpr const_reference at(size_type index) const {
+    if (index >= size()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(index));
+    }
+    return arr_[index];
+  }
+
+  [[nodiscard]] constexpr const_reference front() const {
+    if (empty()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(0));
+    }
+    return arr_.front();
+  }
+
+  [[nodiscard]] constexpr const_reference back() const {
+    if (empty()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(0));
+    }
+    return arr_.back();
+  }
+
+  [[nodiscard]] constexpr const_iterator begin() const noexcept { return arr_.begin(); }
+  [[nodiscard]] constexpr const_iterator end() const noexcept { return arr_.end(); }
+
+private:
+  const array_type& arr_;
+};
+#endif // MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+
 template <typename E, enum_subtype S, std::size_t... I>
 constexpr auto entries(std::index_sequence<I...>) noexcept {
   constexpr auto entries = std::array<std::pair<E, string_view>, sizeof...(I)>{{{values_v<E, S>[I], enum_name_v<E, values_v<E, S>[I]>}...}};
@@ -907,6 +1006,54 @@ inline constexpr auto entries_v = entries<E, S>(std::make_index_sequence<count_v
 
 template <typename E, enum_subtype S, typename D = std::decay_t<E>>
 using entries_t = decltype((entries_v<D, S>));
+
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+// Safe wrapper around entries array with bounds checking
+template <typename E, enum_subtype S>
+class safe_entries_t {
+public:
+  using array_type = entries_t<E, S>;
+  using value_type = typename array_type::value_type;
+  using size_type = typename array_type::size_type;
+  using reference = typename array_type::reference;
+  using const_reference = typename array_type::const_reference;
+  using iterator = typename array_type::iterator;
+  using const_iterator = typename array_type::const_iterator;
+
+  constexpr explicit safe_entries_t(const array_type& arr) noexcept : arr_(arr) {}
+
+  [[nodiscard]] constexpr size_type size() const noexcept { return arr_.size(); }
+  [[nodiscard]] constexpr bool empty() const noexcept { return arr_.empty(); }
+
+  [[nodiscard]] constexpr const_reference operator[](size_type index) const noexcept { return arr_[index]; }
+  [[nodiscard]] constexpr const_reference at(size_type index) const { 
+    if (index >= size()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(index));
+    }
+    return arr_[index];
+  }
+
+  [[nodiscard]] constexpr const_reference front() const { 
+    if (empty()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(0));
+    }
+    return arr_.front();
+  }
+
+  [[nodiscard]] constexpr const_reference back() const { 
+    if (empty()) {
+      throw EnumValueOutOfRangeError<E>(static_cast<typename underlying_type<E>::type>(0));
+    }
+    return arr_.back();
+  }
+
+  [[nodiscard]] constexpr const_iterator begin() const noexcept { return arr_.begin(); }
+  [[nodiscard]] constexpr const_iterator end() const noexcept { return arr_.end(); }
+
+private:
+  const array_type& arr_;
+};
+#endif // MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
 
 template <typename E, enum_subtype S, typename U = std::underlying_type_t<E>>
 constexpr bool is_sparse() noexcept {
@@ -1363,6 +1510,44 @@ template <detail::enum_subtype S, typename E>
   return enum_name<D, S>(value);
 }
 
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+// Returns name from enum value.
+// Throws EnumValueOutOfRangeError if value is out of range.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_name_throw(E value) -> detail::enable_if_t<E, string_view> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (auto name = enum_name<D, S>(value); !name.empty()) {
+    return name;
+  }
+  throw EnumValueOutOfRangeError<D>(static_cast<underlying_type_t<D>>(value));
+}
+
+// Returns name from enum value.
+// Throws EnumValueOutOfRangeError if value is out of range.
+template <detail::enum_subtype S, typename E>
+[[nodiscard]] constexpr auto enum_name_throw(E value) -> detail::enable_if_t<E, string_view> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  return enum_name_throw<D, S>(value);
+}
+
+// Obtains enum value from name.
+// Throws NullEnumPointerError if name is null.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] auto enum_cast_throw(const char* value, BinaryPredicate p = {}) -> detail::enable_if_t<E, std::decay_t<E>, BinaryPredicate> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (value == nullptr) {
+    throw NullEnumPointerError("enum_cast_throw");
+  }
+  return enum_cast_throw<D, S>(string_view(value), std::move(p));
+}
+#endif // MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+
 // Returns std::array with names, sorted by enum value.
 template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
 [[nodiscard]] constexpr auto enum_names() noexcept -> detail::enable_if_t<E, detail::names_t<E, S>> {
@@ -1372,6 +1557,26 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
   return detail::names_v<D, S>;
 }
 
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+// Returns a wrapper around enum_values array with bounds checking.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_values_safe() -> detail::enable_if_t<E, detail::safe_values_t<E, S>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  return detail::safe_values_t<E, S>{detail::values_v<D, S>};
+}
+
+// Returns a wrapper around enum_names array with bounds checking.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_names_safe() -> detail::enable_if_t<E, detail::safe_names_t<E, S>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  return detail::safe_names_t<E, S>{detail::names_v<D, S>};
+}
+#endif // MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+
 // Returns std::array with pairs (value, name), sorted by enum value.
 template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
 [[nodiscard]] constexpr auto enum_entries() noexcept -> detail::enable_if_t<E, detail::entries_t<E, S>> {
@@ -1380,6 +1585,17 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
 
   return detail::entries_v<D, S>;
 }
+
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+// Returns a wrapper around enum_entries array with bounds checking.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_entries_safe() -> detail::enable_if_t<E, detail::safe_entries_t<E, S>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  return detail::safe_entries_t<E, S>{detail::entries_v<D, S>};
+}
+#endif // MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
 
 // Allows you to write magic_enum::enum_cast<foo>("bar", magic_enum::case_insensitive);
 inline constexpr auto case_insensitive = detail::case_insensitive<>{};
@@ -1412,6 +1628,60 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
     return {}; // Invalid value or out of range.
   }
 }
+
+#if defined(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS) && MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
+// Obtains enum value from integer value.
+// Throws EnumValueOutOfRangeError if value is out of range.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_cast_throw(underlying_type_t<E> value) -> detail::enable_if_t<E, std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (auto result = enum_cast<D, S>(value)) {
+    return *result;
+  }
+  throw EnumValueOutOfRangeError<D>(value);
+}
+
+// Obtains enum value from name.
+// Throws EnumValueOutOfRangeError if name is not found.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] auto enum_cast_throw(string_view value, BinaryPredicate p = {}) -> detail::enable_if_t<E, std::decay_t<E>, BinaryPredicate> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (auto result = enum_cast<D, S>(value, std::move(p))) {
+    return *result;
+  }
+  throw EnumValueOutOfRangeError<D>(static_cast<underlying_type_t<D>>(-1));
+}
+
+// Returns enum value at specified index.
+// Throws EnumValueOutOfRangeError if index is out of range.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_value_throw(std::size_t index) -> detail::enable_if_t<E, std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (index >= detail::count_v<D, S>) {
+    throw EnumValueOutOfRangeError<D>(static_cast<underlying_type_t<D>>(index));
+  }
+  return enum_value<D, S>(index);
+}
+
+// Returns enum name at specified index.
+// Throws EnumValueOutOfRangeError if index is out of range.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_name_throw(std::size_t index) -> detail::enable_if_t<E, string_view> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (index >= detail::count_v<D, S>) {
+    throw EnumValueOutOfRangeError<D>(static_cast<underlying_type_t<D>>(index));
+  }
+  return enum_name<D, S>(enum_value<D, S>(index));
+}
+#endif // MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS
 
 // Obtains enum value from name.
 // Returns optional with enum value.

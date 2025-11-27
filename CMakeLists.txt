@@ -33,6 +33,8 @@ a local magic_enum." NO
 option(MAGIC_ENUM_OPT_TEST_INSTALLED_VERSION_PKGCONFIG "When configuring tests, try use
 a local magic_enum via pkgconfig" NO
 )
+option(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS "Enable magic_enum exceptions" ON
+)
 
 if(${MAGIC_ENUM_OPT_TEST_INSTALLED_VERSION} OR ${MAGIC_ENUM_OPT_TEST_INSTALLED_VERSION_PKGCONFIG})
   add_subdirectory(test)
@@ -48,6 +50,10 @@ target_include_directories(
   ${PROJECT_NAME} INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
+
+if(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS)
+  target_compile_definitions(${PROJECT_NAME} INTERFACE MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS)
+endif()
 
 if(MAGIC_ENUM_OPT_BUILD_EXAMPLES)
   add_subdirectory(example)
