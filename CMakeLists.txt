@@ -33,6 +33,12 @@ a local magic_enum." NO
 option(MAGIC_ENUM_OPT_TEST_INSTALLED_VERSION_PKGCONFIG "When configuring tests, try use
 a local magic_enum via pkgconfig" NO
 )
+option(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS "Enable exception support in magic_enum" ON
+)
+
+if(MAGIC_ENUM_OPT_ENABLE_EXCEPTIONS)
+  target_compile_definitions(${PROJECT_NAME} INTERFACE MAGIC_ENUM_ENABLE_EXCEPTIONS)
+endif()
 
 if(${MAGIC_ENUM_OPT_TEST_INSTALLED_VERSION} OR ${MAGIC_ENUM_OPT_TEST_INSTALLED_VERSION_PKGCONFIG})
   add_subdirectory(test)
