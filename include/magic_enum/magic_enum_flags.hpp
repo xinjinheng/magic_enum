@@ -166,6 +166,54 @@ template <typename E, typename BinaryPredicate = std::equal_to<>>
   }
 }
 
+// Obtains enum-flags value from integer value, throws exception on failure.
+template <typename E>
+[[nodiscard]] constexpr auto enum_flags_cast_or_throw(underlying_type_t<E> value) -> detail::enable_if_t<E, std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, detail::enum_subtype::flags>) {
+    MAGIC_ENUM_THROW(enum_not_reflected(std::string("Enum type is not reflected: ") + typeid(D).name()));
+  }
+
+  if (auto result = enum_flags_cast<D>(value)) {
+    return *result;
+  }
+
+  MAGIC_ENUM_THROW(enum_out_of_range(std::string("Integer value is not a valid enum-flags value for enum type \"") + typeid(D).name() + "\""));
+
+}
+
+// Obtains enum-flags value from name, throws exception on failure.
+template <typename E, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] constexpr auto enum_flags_cast_or_throw(string_view value, [[maybe_unused]] BinaryPredicate p = {}) -> detail::enable_if_t<E, std::decay_t<E>, BinaryPredicate> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, detail::enum_subtype::flags>) {
+    throw enum_not_reflected(std::string("Enum type is not reflected: ") + typeid(D).name());
+  }
+
+  if (auto result = enum_flags_cast<D>(value, p)) {
+    return *result;
+  }
+
+  MAGIC_ENUM_THROW(enum_invalid_name(std::string("String value is not a valid enum-flags name for enum type \"") + typeid(D).name() + "\""));
+
+}
+
+// Returns name from enum-flags value, throws exception on failure.
+template <typename E>
+[[nodiscard]] auto enum_flags_name_or_throw(E value, char_type sep = static_cast<char_type>('|')) -> detail::enable_if_t<E, string> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, detail::enum_subtype::flags>) {
+    throw enum_not_reflected(std::string("Enum type is not reflected: ") + typeid(D).name());
+  }
+
+  if (auto name = enum_flags_name<D>(value, sep); !name.empty()) {
+    return name;
+  }
+
+  MAGIC_ENUM_THROW(enum_out_of_range(std::string("Enum-flags value has no name or is out of range for enum type \"") + typeid(D).name() + "\""));
+
+}
+
 // Checks whether enum-flags contains value with such value.
 template <typename E>
 [[nodiscard]] constexpr auto enum_flags_contains(E value) noexcept -> detail::enable_if_t<E, bool> {

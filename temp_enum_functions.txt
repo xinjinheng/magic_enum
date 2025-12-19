@@ -1,0 +1,75 @@
+// Obtains enum value from integer value, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_cast_or_throw(underlying_type_t<E> value) -> detail::enable_if_t<E, std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    MAGIC_ENUM_THROW(enum_not_reflected(std::string("Enum type is not reflected: ") + std::string(enum_type_name<D>())));
+  }
+
+  if (auto result = enum_cast<D, S>(value)) {
+    return *result;
+  }
+
+  std::string error_msg = "Integer value \"" + std::to_string(value) + "\" is not a valid value for enum type \"" + std::string(enum_type_name<D>()) + "\". Valid values are: [";
+  for (std::size_t i = 0; i < detail::count_v<D, S>; ++i) {
+    if (i > 0) {
+      error_msg += ", ";
+    }
+    error_msg += std::to_string(static_cast<underlying_type_t<D>>(enum_value<D, S>(i)));
+  }
+  error_msg += "]";
+  MAGIC_ENUM_THROW(enum_out_of_range(error_msg));
+}
+
+// Obtains enum value from name, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] auto enum_cast_or_throw(string_view value, [[maybe_unused]] BinaryPredicate p = {}) -> detail::enable_if_t<E, std::decay_t<E>, BinaryPredicate> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    MAGIC_ENUM_THROW(enum_not_reflected(std::string("Enum type is not reflected: ") + std::string(enum_type_name<D>())));
+  }
+
+  if (auto result = enum_cast<D, S>(value, p)) {
+    return *result;
+  }
+
+  std::string error_msg = "String value \"" + std::string(value) + "\" does not match any enumerator of enum type \"" + std::string(enum_type_name<D>()) + "\". Valid enumerators are: [";
+  for (std::size_t i = 0; i < detail::count_v<D, S>; ++i) {
+    if (i > 0) {
+      error_msg += ", ";
+    }
+    error_msg += '"' + std::string(detail::names_v<D, S>[i]) + '"';
+  }
+  error_msg += "]";
+  MAGIC_ENUM_THROW(enum_invalid_name(error_msg));
+}
+
+// Obtains index in enum values, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_index_or_throw(E value) -> detail::enable_if_t<E, std::size_t> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    MAGIC_ENUM_THROW(enum_not_reflected(std::string("Enum type is not reflected: ") + std::string(enum_type_name<D>())));
+  }
+
+  if (const auto i = enum_index<D, S>(value)) {
+    return *i;
+  }
+
+  MAGIC_ENUM_THROW(enum_out_of_range(std::string("Enum value is out of range for enum type \"") + std::string(enum_type_name<D>()) + '"'));
+}
+
+// Returns name from enum value, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_name_or_throw(E value) -> detail::enable_if_t<E, string_view> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    MAGIC_ENUM_THROW(enum_not_reflected(std::string("Enum type is not reflected: ") + std::string(enum_type_name<D>())));
+  }
+
+  if (const auto name = enum_name<D, S>(value); !name.empty()) {
+    return name;
+  }
+
+  MAGIC_ENUM_THROW(enum_out_of_range(std::string("Enum value has no name or is out of range for enum type \"") + std::string(enum_type_name<D>()) + '"'));
+}

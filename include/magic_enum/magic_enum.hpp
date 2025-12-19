@@ -54,12 +54,13 @@
 #if !defined(MAGIC_ENUM_USING_ALIAS_OPTIONAL)
 #  include <optional>
 #endif
-#if !defined(MAGIC_ENUM_USING_ALIAS_STRING)
+#ifndef MAGIC_ENUM_USING_ALIAS_STRING
 #  include <string>
 #endif
 #if !defined(MAGIC_ENUM_USING_ALIAS_STRING_VIEW)
 #  include <string_view>
 #endif
+#include <stdexcept>
 #endif
 
 #if defined(MAGIC_ENUM_NO_ASSERT)
@@ -67,6 +68,14 @@
 #elif !defined(MAGIC_ENUM_ASSERT)
 #  include <cassert>
 #  define MAGIC_ENUM_ASSERT(...) assert((__VA_ARGS__))
+#endif
+
+// If MAGIC_ENUM_NO_EXCEPTION is defined, all exception-throwing functions are disabled
+// Note: Using singular form for consistency with magic_enum_containers.hpp
+#if !defined(MAGIC_ENUM_NO_EXCEPTION) && (defined(__cpp_exceptions) || defined(__EXCEPTIONS) || defined(_CPPUNWIND))
+#  define MAGIC_ENUM_THROW(...) throw (__VA_ARGS__)
+#else
+#  define MAGIC_ENUM_THROW(...) MAGIC_ENUM_ASSERT(false)
 #endif
 
 #if defined(__clang__)
@@ -170,6 +179,37 @@ static_assert([] {
   }
   return true;
 } (), "magic_enum::customize wchar_t is not compatible with ASCII.");
+
+// Exception classes for enum operations
+class enum_error : public std::runtime_error {
+public:
+  explicit enum_error(const std::string& what_arg) : std::runtime_error(what_arg) {}
+  explicit enum_error(const char* what_arg) : std::runtime_error(what_arg) {}
+};
+
+class enum_out_of_range : public enum_error {
+public:
+  explicit enum_out_of_range(const std::string& what_arg) : enum_error(what_arg) {}
+  explicit enum_out_of_range(const char* what_arg) : enum_error(what_arg) {}
+};
+
+class enum_invalid_name : public enum_error {
+public:
+  explicit enum_invalid_name(const std::string& what_arg) : enum_error(what_arg) {}
+  explicit enum_invalid_name(const char* what_arg) : enum_error(what_arg) {}
+};
+
+class enum_not_reflected : public enum_error {
+public:
+  explicit enum_not_reflected(const std::string& what_arg) : enum_error(what_arg) {}
+  explicit enum_not_reflected(const char* what_arg) : enum_error(what_arg) {}
+};
+
+class enum_format_error : public enum_error {
+public:
+  explicit enum_format_error(const std::string& what_arg) : enum_error(what_arg) {}
+  explicit enum_format_error(const char* what_arg) : enum_error(what_arg) {}
+};
 
 namespace customize {
     template <typename E, typename = void>
@@ -1435,6 +1475,82 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename Bi
     }
   }
   return {}; // Invalid value or out of range.
+}
+
+// Obtains enum value from integer value, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_cast_or_throw(underlying_type_t<E> value) -> detail::enable_if_t<E, std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    MAGIC_ENUM_THROW(enum_not_reflected(std::string("Enum type is not reflected: ") + typeid(D).name()));
+  }
+
+  if (auto result = enum_cast<D, S>(value)) {
+    return *result;
+  }
+
+  std::string error_msg = "Integer value \"" + std::to_string(value) + "\" is not a valid value for enum type \"" + std::string(typeid(D).name()) + "\". Valid values are: [";
+  for (std::size_t i = 0; i < detail::count_v<D, S>; ++i) {
+    if (i > 0) {
+      error_msg += ", ";
+    }
+    error_msg += std::to_string(static_cast<underlying_type_t<D>>(enum_value<D, S>(i)));
+  }
+  error_msg += "]";
+  MAGIC_ENUM_THROW(enum_out_of_range(error_msg));
+}
+
+// Obtains enum value from name, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] auto enum_cast_or_throw(string_view value, [[maybe_unused]] BinaryPredicate p = {}) -> detail::enable_if_t<E, std::decay_t<E>, BinaryPredicate> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    throw enum_not_reflected(std::string("Enum type is not reflected: ") + typeid(D).name());
+  }
+
+  if (auto result = enum_cast<D, S>(value, p)) {
+    return *result;
+  }
+
+  std::string error_msg = "String value \"" + std::string(value) + "\" does not match any enumerator of enum type \"" + std::string(typeid(D).name()) + "\". Valid enumerators are: [";
+  for (std::size_t i = 0; i < detail::count_v<D, S>; ++i) {
+    if (i > 0) {
+      error_msg += ", ";
+    }
+    error_msg += '"' + std::string(detail::names_v<D, S>[i]) + '"';
+  }
+  error_msg += "]";
+  MAGIC_ENUM_THROW(enum_invalid_name(error_msg));
+}
+
+// Obtains index in enum values, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_index_or_throw(E value) -> detail::enable_if_t<E, std::size_t> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    throw enum_not_reflected(std::string("Enum type is not reflected: ") + typeid(D).name());
+  }
+
+  if (const auto i = enum_index<D, S>(value)) {
+    return *i;
+  }
+
+  MAGIC_ENUM_THROW(enum_out_of_range(std::string("Enum value is out of range for enum type \"") + typeid(D).name() + "\""));
+}
+
+// Returns name from enum value, throws exception on failure.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_name_or_throw(E value) -> detail::enable_if_t<E, string_view> {
+  using D = std::decay_t<E>;
+  if constexpr (!detail::is_reflected_v<D, S>) {
+    throw enum_not_reflected(std::string("Enum type is not reflected: ") + typeid(D).name());
+  }
+
+  if (const auto name = enum_name<D, S>(value); !name.empty()) {
+    return name;
+  }
+
+  MAGIC_ENUM_THROW(enum_out_of_range(std::string("Enum value has no name or is out of range for enum type \"") + typeid(D).name() + "\""));
 }
 
 // Checks whether enum contains value with such value.
