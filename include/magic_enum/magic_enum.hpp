@@ -69,6 +69,74 @@
 #  define MAGIC_ENUM_ASSERT(...) assert((__VA_ARGS__))
 #endif
 
+#if !defined(MAGIC_ENUM_NO_EXCEPTIONS)
+#include <stdexcept>
+#endif
+
+namespace magic_enum {
+
+// Version compatibility utilities
+// These utilities help handle enum versioning issues when adding/removing values or changing names
+
+// Version mapping type for enum conversions
+template <typename FromEnum, typename ToEnum>
+using enum_version_map = std::unordered_map<FromEnum, ToEnum>;
+
+// Version name mapping type for string conversions
+template <typename Enum>
+using enum_name_version_map = std::unordered_map<std::string, Enum>;
+
+// Utility function to create a version mapping for enum values
+template <typename FromEnum, typename ToEnum>
+enum_version_map<FromEnum, ToEnum> create_enum_version_map(std::initializer_list<std::pair<FromEnum, ToEnum>> mappings) {
+  return enum_version_map<FromEnum, ToEnum>(mappings.begin(), mappings.end());
+}
+
+// Utility function to create a version mapping for enum names
+template <typename Enum>
+enum_name_version_map<Enum> create_enum_name_version_map(std::initializer_list<std::pair<std::string, Enum>> mappings) {
+  return enum_name_version_map<Enum>(mappings.begin(), mappings.end());
+}
+
+#if !defined(MAGIC_ENUM_NO_EXCEPTIONS)
+// Exception base class for all magic_enum errors
+class enum_error : public std::runtime_error {
+public:
+  explicit enum_error(const std::string& message) : std::runtime_error(message) {}
+  explicit enum_error(const char* message) : std::runtime_error(message) {}
+};
+
+// Exception thrown when string to enum conversion fails
+class bad_enum_cast : public enum_error {
+public:
+  explicit bad_enum_cast(const std::string& message) : enum_error(message) {}
+  explicit bad_enum_cast(const char* message) : enum_error(message) {}
+};
+
+// Exception thrown when enum name conversion fails
+class bad_enum_name : public enum_error {
+public:
+  explicit bad_enum_name(const std::string& message) : enum_error(message) {}
+  explicit bad_enum_name(const char* message) : enum_error(message) {}
+};
+
+// Exception thrown when enum value is out of range
+class enum_out_of_range : public enum_error {
+public:
+  explicit enum_out_of_range(const std::string& message) : enum_error(message) {}
+  explicit enum_out_of_range(const char* message) : enum_error(message) {}
+};
+
+// Exception thrown when enum value is not reflected (not in the enum's reflected range)
+class enum_not_reflected : public enum_error {
+public:
+  explicit enum_not_reflected(const std::string& message) : enum_error(message) {}
+  explicit enum_not_reflected(const char* message) : enum_error(message) {}
+};
+#endif
+
+} // namespace magic_enum
+
 #if defined(__clang__)
 #  pragma clang diagnostic push
 #  pragma clang diagnostic ignored "-Wunknown-warning-option"
@@ -1363,6 +1431,64 @@ template <detail::enum_subtype S, typename E>
   return enum_name<D, S>(value);
 }
 
+#if !defined(MAGIC_ENUM_NO_EXCEPTIONS)
+// Returns name from enum value.
+// If enum value does not have name or value out of range, throws an exception.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] auto enum_name_or_throw(E value) -> detail::enable_if_t<E, string_view> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (const auto name = enum_name<D, S>(value); !name.empty()) {
+    return name;
+  }
+
+  // Build error message
+  std::string message = "Enum value \"" + std::to_string(static_cast<underlying_type_t<E>>(value)) + "\" of type \"" + std::string(enum_type_name<E>()) + "\" does not have a valid name. Valid values are: [";
+  constexpr auto values = enum_values<E, S>();
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    if (i > 0) {
+      message += ", ";
+    }
+    message += std::to_string(static_cast<underlying_type_t<E>>(values[i]));
+    message += " (\"";
+    message += enum_name(values[i]);
+    message += "\")";
+  }
+  message += "]";
+
+  throw bad_enum_name(message);
+}
+
+// Returns name from enum value.
+// If enum value does not have name or value out of range, throws an exception.
+template <detail::enum_subtype S, typename E>
+[[nodiscard]] auto enum_name_or_throw(E value) -> detail::enable_if_t<E, string_view> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (const auto name = enum_name<D, S>(value); !name.empty()) {
+    return name;
+  }
+
+  // Build error message
+  std::string message = "Enum value \"" + std::to_string(static_cast<underlying_type_t<E>>(value)) + "\" of type \"" + std::string(enum_type_name<E>()) + "\" does not have a valid name. Valid values are: [";
+  constexpr auto values = enum_values<E, S>();
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    if (i > 0) {
+      message += ", ";
+    }
+    message += std::to_string(static_cast<underlying_type_t<E>>(values[i]));
+    message += " (\"";
+    message += enum_name(values[i]);
+    message += "\")";
+  }
+  message += "]";
+
+  throw bad_enum_name(message);
+}
+#endif
+
 // Returns std::array with names, sorted by enum value.
 template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
 [[nodiscard]] constexpr auto enum_names() noexcept -> detail::enable_if_t<E, detail::names_t<E, S>> {
@@ -1413,6 +1539,36 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
   }
 }
 
+#if !defined(MAGIC_ENUM_NO_EXCEPTIONS)
+// Obtains enum value from integer value, throwing exception on failure.
+// Throws enum_out_of_range or bad_enum_cast on invalid input.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] auto enum_cast_or_throw(underlying_type_t<E> value) -> detail::enable_if_t<E, std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (auto result = enum_cast<E, S>(value)) {
+    return *result;
+  }
+
+  // Build error message with valid values
+  std::string message = "Integer value \"" + std::to_string(value) + "\" does not match any \"" + std::string(enum_type_name<E>()) + "\" enum value. Valid values are: [";
+  constexpr auto entries = enum_entries<E, S>();
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    if (i > 0) {
+      message += ", ";
+    }
+    message += std::to_string(static_cast<underlying_type_t<E>>(entries[i].first));
+    message += " (";
+    message += entries[i].second;
+    message += ")";
+  }
+  message += "]";
+
+  throw enum_out_of_range(message);
+}
+#endif
+
 // Obtains enum value from name.
 // Returns optional with enum value.
 template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
@@ -1436,6 +1592,166 @@ template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename Bi
   }
   return {}; // Invalid value or out of range.
 }
+
+#if !defined(MAGIC_ENUM_NO_EXCEPTIONS)
+// Obtains enum value from name, throwing exception on failure.
+// Throws bad_enum_cast on invalid input.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] auto enum_cast_or_throw(string_view value, BinaryPredicate p = {}) -> detail::enable_if_t<E, std::decay_t<E>, BinaryPredicate> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  if (auto result = enum_cast<E, S>(value, std::move(p))) {
+    return *result;
+  }
+
+  // Build error message with valid names
+  std::string message = "String value \"" + std::string(value) + "\" does not match any \"" + std::string(enum_type_name<E>()) + "\" enum value. Valid names are: [";
+  constexpr auto names = enum_names<E, S>();
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    if (i > 0) {
+      message += ", ";
+    }
+    message += '"';
+    message += names[i];
+    message += '"';
+  }
+  message += "]";
+
+  throw bad_enum_cast(message);
+}
+
+// Obtains enum value from name with version compatibility support.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] constexpr auto enum_cast_with_version(string_view value, const enum_name_version_map<E>& version_map, BinaryPredicate p = {}) noexcept(detail::is_nothrow_invocable_v<BinaryPredicate>) -> optional<std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  // Try direct conversion first
+  if (auto result = enum_cast<E, S>(value, p)) {
+    return result;
+  }
+
+  // Try version map for backward compatibility
+  for (const auto& [old_name, new_value] : version_map) {
+    if (detail::cmp_equal(value, old_name, p)) {
+      return new_value;
+    }
+  }
+
+  return {};
+}
+
+// Obtains enum value from name with version compatibility support, throwing exception on failure.
+// Throws bad_enum_cast on invalid input.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>, typename BinaryPredicate = std::equal_to<>>
+[[nodiscard]] auto enum_cast_or_throw_with_version(string_view value, const enum_name_version_map<E>& version_map, BinaryPredicate p = {}) -> std::decay_t<E> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  // Try direct conversion first
+  if (auto result = enum_cast<E, S>(value, p)) {
+    return *result;
+  }
+
+  // Try version map for backward compatibility
+  for (const auto& [old_name, new_value] : version_map) {
+    if (detail::cmp_equal(value, old_name, p)) {
+      return new_value;
+    }
+  }
+
+  // Build error message with valid names and version map entries
+  std::string message = "String value \"" + std::string(value) + "\" does not match any \"" + std::string(enum_type_name<E>()) + "\" enum value. Valid names are: [";
+  constexpr auto names = enum_names<E, S>();
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    if (i > 0) {
+      message += ", ";
+    }
+    message += '"';
+    message += names[i];
+    message += '"';
+  }
+  if (!version_map.empty()) {
+    message += ", ";
+    for (const auto& [old_name, _] : version_map) {
+      message += '"';
+      message += old_name;
+      message += '"';
+      message += ", ";
+    }
+    message.pop_back();
+    message.pop_back();
+  }
+  message += "]";
+
+  throw bad_enum_cast(message);
+}
+
+// Obtains enum value from integer with version compatibility support.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] constexpr auto enum_cast_with_version(underlying_type_t<E> value, const enum_version_map<underlying_type_t<E>, E>& version_map) noexcept -> optional<std::decay_t<E>> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  // Try direct conversion first
+  if (auto result = enum_cast<E, S>(value)) {
+    return result;
+  }
+
+  // Try version map for backward compatibility
+  auto it = version_map.find(value);
+  if (it != version_map.end()) {
+    return it->second;
+  }
+
+  return {};
+}
+
+// Obtains enum value from integer with version compatibility support, throwing exception on failure.
+// Throws enum_out_of_range on invalid input.
+template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
+[[nodiscard]] auto enum_cast_or_throw_with_version(underlying_type_t<E> value, const enum_version_map<underlying_type_t<E>, E>& version_map) -> std::decay_t<E> {
+  using D = std::decay_t<E>;
+  static_assert(detail::is_reflected_v<D, S>, "magic_enum requires enum implementation and valid max and min.");
+
+  // Try direct conversion first
+  if (auto result = enum_cast<E, S>(value)) {
+    return *result;
+  }
+
+  // Try version map for backward compatibility
+  auto it = version_map.find(value);
+  if (it != version_map.end()) {
+    return it->second;
+  }
+
+  // Build error message with valid values and version map entries
+  std::string message = "Integer value \"" + std::to_string(value) + "\" does not match any \"" + std::string(enum_type_name<E>()) + "\" enum value. Valid values are: [";
+  constexpr auto entries = enum_entries<E, S>();
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    if (i > 0) {
+      message += ", ";
+    }
+    message += std::to_string(static_cast<underlying_type_t<E>>(entries[i].first));
+    message += " (";
+    message += entries[i].second;
+    message += ")";
+  }
+  if (!version_map.empty()) {
+    message += ", ";
+    for (const auto& [old_value, _] : version_map) {
+      message += std::to_string(old_value);
+      message += ", ";
+    }
+    message.pop_back();
+    message.pop_back();
+  }
+  message += "]";
+
+  throw enum_out_of_range(message);
+}
+#endif
 
 // Checks whether enum contains value with such value.
 template <typename E, detail::enum_subtype S = detail::subtype_v<E>>
